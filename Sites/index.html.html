@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Rifa do celular</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', sans-serif; 
+            text-align: center; 
+            color: #333;
+            background-image: url('fundo.png'); 
+            background-size: cover;
+            background-attachment: fixed;
+            background-position: center;
+            margin: 0; padding: 20px;
+        }
+        .container { 
+            background: rgba(255, 255, 255, 0.96); 
+            padding: 30px; border-radius: 12px; 
+            display: inline-block; box-shadow: 0 10px 25px rgba(0,0,0,0.2); 
+            max-width: 600px; 
+        }
+        .grid { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; margin: 20px 0; }
+        .num { padding: 12px 0; background: #fff; border: 1px solid #ddd; cursor: pointer; border-radius: 4px; font-weight: bold; transition: 0.2s; }
+        .num.selected { background: #2ecc71 !important; color: white !important; border-color: #27ae60 !important; }
+        .num.disabled { background: #dfe6e9; color: #b2bec3; cursor: not-allowed; opacity: 0.6; border-color: #dcdde1; }
+        .cota-selector { margin: 20px 0; background: #f1f2f6; padding: 15px; border-radius: 8px; text-align: left; }
+        input[type="text"] { padding: 10px; margin: 5px; border: 1px solid #ccc; border-radius: 4px; width: 42%; }
+        button { padding: 15px 30px; background: #3498db; color: white; border: none; cursor: pointer; border-radius: 6px; font-size: 16px; font-weight: bold; width: 100%; }
+        button:disabled { background: #ccc; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Sorteio do Celular</h2>
+    <p>Escolha sua cota e seus números para 14/11</p>
+    
+    <input type="text" id="nome" placeholder="Nome">
+    <input type="text" id="sobrenome" placeholder="Sobrenome">
+
+    <div class="cota-selector">
+        <strong>Selecione sua Cota:</strong><br>
+        <label><input type="radio" name="cota" value="3" checked onclick="atualizarLimite(3)"> 1 Cota (3 números)</label><br>
+        <label><input type="radio" name="cota" value="6" onclick="atualizarLimite(6)"> 2 Cotas (6 números)</label><br>
+        <label><input type="radio" name="cota" value="9" onclick="atualizarLimite(9)"> 3 Cotas (9 números)</label>
+    </div>
+
+    <div class="grid" id="gridNumeros">Carregando números...</div>
+
+    <p>Selecionados: <strong id="contagem">0</strong> / <span id="limiteMax">3</span></p>
+    <button id="btnEnviar">Confirmar Participação</button>
+</div>
+
+<script>
+    // 1. COLOQUE SEU NOVO LINK DO GOOGLE ABAIXO:
+    const URL_SCRIPT = 'https://script.google.com/macros/s/AKfycbziICRNwBep1z1rWOjbF-9xeUVMrpzhPON2-QiJn1NSWdRLeC009KYCMH262Nr21WDAXQ/exec'; 
+
+    const grid = document.getElementById('gridNumeros');
+    let selecionados = [];
+    let limiteAtual = 3;
+    let listaOcupadosGlobal = [];
+
+    function atualizarLimite(novoLimite) {
+        limiteAtual = novoLimite;
+        document.getElementById('limiteMax').innerText = novoLimite;
+        selecionados = [];
+        document.getElementById('contagem').innerText = 0;
+        renderizarGrid(listaOcupadosGlobal); 
+    }
+
+    function carregarDados() {
+        fetch(URL_SCRIPT)
+            .then(res => res.json())
+            .then(ocupados => {
+                listaOcupadosGlobal = ocupados.map(n => Number(n));
+                renderizarGrid(listaOcupadosGlobal);
+            })
+            .catch(err => console.error("Erro ao carregar:", err));
+    }
+
+    function renderizarGrid(ocupados) {
+        grid.innerHTML = '';
+        for (let i = 1; i <= 99; i++) {
+            let div = document.createElement('div');
+            let estaOcupado = ocupados.includes(i);
+            
+            div.className = estaOcupado ? 'num disabled' : 'num';
+            div.innerText = i;
+            
+            if (!estaOcupado) {
+                div.onclick = function() {
+                    if (this.classList.contains('selected')) {
+                        this.classList.remove('selected');
+                        selecionados = selecionados.filter(n => n !== i);
+                    } else if (selecionados.length < limiteAtual) {
+                        this.classList.add('selected');
+                        selecionados.push(i);
+                    } else {
+                        alert("Limite da cota atingido!");
+                    }
+                    document.getElementById('contagem').innerText = selecionados.length;
+                };
+            }
+            grid.appendChild(div);
+        }
+    }
+
+    document.getElementById('btnEnviar').onclick = function() {
+        const nome = document.getElementById('nome').value;
+        const sobrenome = document.getElementById('sobrenome').value;
+        const cotaLabel = document.querySelector('input[name="cota"]:checked').parentElement.textContent.trim();
+
+        if (!nome || !sobrenome) {
+            alert("Por favor, preencha nome e sobrenome.");
+            return;
+        }
+        if (selecionados.length !== limiteAtual) {
+            alert("Você precisa escolher exatamente " + limiteAtual + " números.");
+            return;
+        }
+
+        this.disabled = true;
+        this.innerText = "Enviando...";
+
+        fetch(URL_SCRIPT, {
+            method: 'POST',
+            body: JSON.stringify({
+                nome: nome,
+                sobrenome: sobrenome,
+                cota: cotaLabel,
+                numeros: selecionados.join(', ')
+            })
+        }).then(() => {
+            alert("Cadastrado com sucesso!");
+            location.reload();
+        }).catch(err => {
+            alert("Erro ao enviar. Tente novamente.");
+            this.disabled = false;
+            this.innerText = "Confirmar Participação";
+        });
+    };
+
+    carregarDados();
+</script>
+
+</body>
+</html>
